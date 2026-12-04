@@ -6,17 +6,27 @@
   <title>Ham I Right</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body id="top">
   <header class="title-bar">
     <h1>Ham I Right</h1>
   </header>
 
   <nav class="tabs" aria-label="Project pages">
-    <a href="files/Ham_I_Right_report.html">Report</a>
+    <a href="files/Ham_I_Right_report.html">Work Book</a>
     <a href="files/ai-use.html">AI-Use</a>
   </nav>
 
   <main>
+    <section>
+      <h2>Authors</h2>
+      <p>Gavin Weber, Zach Jorgensen, and Ryan Bird</p>
+    </section>
+
+    <section>
+      <h2>Goal</h2>
+      <p>We wanted to practice using linear models in prediction, especially in an economic context. We found data on the price of specialized ham products from several countries and producers across the European Union. It contained data on the size, price, producer, country of origin and region of origin of the ham products as well as several indicators for other interesting factors such as if a ham was smoked or organic. We wanted to know what factors impact the price of a ham product in Europe and use them to predict the price of future hams. Our goal was to find the best model for prediction based on predictors that we thought were interesting.</p>
+    </section>
+
     <section>
       <h2>Project Question</h2>
       <p>Can we accurately predict the price of a ham product based on the size of the package, the time of maturation, whether it's organic, smoked, or domestically produced?</p>
@@ -24,13 +34,50 @@
 
     <section>
       <h2>Data Site</h2>
-      <p><a href="https://cmustatistics.github.io/data-repository/" target="_blank" rel="noopener">https://cmustatistics.github.io/data-repository/</a></p>
+      <p><a href="https://cmustatistics.github.io/data-repository/money/european-ham.html" target="_blank" rel="noopener">https://cmustatistics.github.io/data-repository/</a></p>
     </section>
 
     <section>
-      <h2>Authors</h2>
-      <p>Gavin Weber, Zach Jorgensen, and Ryan Bird</p>
+      <h2>Model</h2>
+      <p>To predict the price of ham per 100 grams, we are using the predictors of pack size, maturation, smoked vs. non-smoked, organic vs. non-organic, and domestic vs. foreign. Pack size is the weight in grams, ranging from 30 to 500. Maturation is the amount of time, measured in months, that the ham has matured. Maturation ranges from 0 to 48.</p>
     </section>
+
+    <section>
+      <h2>Further Exploration and Analysis</h2>
+      <p>The mean pack size is just above 110, and the median is 100. The mean maturation is just above 10, and the median is 9. The mismatch between these numbers tells the story that there might be some skewness in the data. To explore this further, we plotted these data points as shown in the graph below. This is something that we are going to keep in mind moving forward with our analysis, as they may be points that greatly influence the results produced by our model.</p>
+      <img src="Images/Picture%201.png" alt="Plot of pack size and maturation data points">
+      <p>Because of the outliers in our data and the right skew shown in our diagnostic plots for the basic linear regression model, we decided it would be best to apply several transformations to the data and see which transformation improved our predictive accuracy and diagnostics the most.</p>
+
+      <hr class="section-divider">
+
+      <p>Our first transformation took the log of the response variable price while leaving all predictor variables unchanged. It was named trans1. This transformation helped fix a little bit of the skewness, but not all the way.</p>
+
+      <p>Our second transformation took the log of the response variable price and the log of the predictor variable pack size. All other predictors were left unchanged. We named this transformed model trans2. This transformation greatly improved the diagnostics, especially pertaining to extreme outliers.</p>
+
+      <p>Our third transformation took the log of the response variable price and the predictor pack size to reduce the effect of large outliers. It also used the square root of the maturation time in an attempt to better fit the shape of this variable. All other predictors were left unchanged. We called this model trans3. This ended up being less effective than some of the previous models, as it didn’t improve any of the diagnostics we calculated, and was possibly worse on others. This is also the most difficult model to interpret in terms of real-world context.</p>
+
+      <hr class="section-divider">
+
+      <p>Since our goal was to create the most accurate model for prediction, further testing was necessary to find out whether our original model or one of the transformed models would be the best predictor of the price of ham products in Europe. To find the best predictive model, we used Leave-One-Out Cross Validation (LOOCV) to find which model would predict out-of-sample data the best. We evaluated the models based on their RMSE. While no model was vastly different from any other in terms of its predictive error, our model trans2 (using the log of price and pack size) had both the lowest mean RMSE and the smallest spread of RMSE meaning it was both the most accurate and most consistent predictive model.</p>
+      <img src="Images/Picture%202.png" alt="Leave-One-Out Cross Validation RMSE comparison across models">
+    </section>
+
+    <section>
+      <h2>AI Use</h2>
+      <p>In order to select a beyond-course extension, we investigated the data available to us, learned about potential options from AI, evaluated each option, and selected two that seemed relevant. We then researched these options further to select a final direction that would utilize the available data most effectively and aligned with our prediction goals. We decided to build a Bayesian Hierarchical Model with Nested Random Effects and a Student's t likelihood and compared it to our previously selected course-based model. The new model was found to be more accurate for out-of-sample prediction.</p>
+      <img src="Images/Picture%203.png" alt="Comparison of out-of-sample prediction accuracy for the Bayesian Hierarchical Model">
+      <p>Our new model uses location data to improve accuracy; however, many hams do not have location data available. Therefore, our new model is more accurate at predicting ham with verified location data but should not be used to predict ham prices without verified location data.</p>
+    </section>
+
+    <section>
+      <h2>Conclusion</h2>
+      <p>We used our new models to predict the price of a ham product we found online. We found the pack size, maturation time, Country of Origin and whether or not it was organic, smoked, and domestic. Our Bayesian model predicted that it would cost 3.37 € per 100g (95% Probability Interval [2.15 €, 5.57 €]). The actual product costs 2.75 € per 100g. So we were off by less than 1 €.</p>
+      <p>Our models could be used by stores in the EU to predict a fair price for a new ham product or a product from a different producer. For international producers, they can see a good sale price in different countries. These models are limited in scope to ham products within the European Union. Additionally, the Hierarchical Bayesian model can only be used on products that have information on their country of origin and geographic cluster.</p>
+    </section>
+
+    <div class="back-to-top-container">
+      <a href="#top" class="back-to-top">Back to Top ↑</a>
+    </div>
   </main>
 </body>
 </html>

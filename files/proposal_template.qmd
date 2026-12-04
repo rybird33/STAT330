@@ -26,7 +26,7 @@ Can we accurately predict the price of a ham product based on the size of the pa
 library(tidyverse)
 library(car)
 
-ham <- read.csv("C:\\Users\\rybird33\\Downloads\\european-ham.csv")
+ham <- read.csv("european-ham.csv")
 ham_simple <- ham |> 
   select(price, packsize, maturation, smoked, organic, domestic) |> 
   mutate(
@@ -105,3 +105,6 @@ We are seriously concerned about the normality assumption being violated, and ha
 ## AI disclosure and sources
 
 Chat GPT was utilized to provide basic background information regarding European ham and its economic importance. All code was done by hand initially and ChatGPT assist in formatting the boxplot in an aesthetically pleasing manner. The Data Repository for European protected ham was referenced to interpret variables and learn about dataset details.
+
+
+

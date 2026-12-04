@@ -2,9 +2,10 @@
 title: "AI Use and Verification"
 description: "A concise record of AI-supported work on this project."
 author: "Zachary Jorgensen, Ryan Bird, Gavin Weber"
+format:
+  html:
+    embed-resources: true
 ---
-
-This page is a work log, not a second report. Short bullets are welcome. It is separate from the final case study and does not count toward the 750 to 1,000 word range.
 
 ## Starting point
 
@@ -64,23 +65,49 @@ We will use trans_2, or the model where both price and packsize have a logarithm
 
 \*\* Because we have not applied any of the AI-suggested changes, we have not filled out the following sections but will do so once we have analyzed, checked, and implemented the AI-suggested extension. \*\*
 
-- **Accepted:** What useful advice did you use?
-- **Changed:** What did you adapt to fit your data or goals?
-- **Rejected or corrected:** What advice was unsuitable, unnecessary, or wrong?
+- **Accepted:** We accepted the suggestion to include spatial data in our model, and to investigate a Bayesian model.
+- **Changed:** We adapted the spatial Bayesian approach and chose our more niche Bayesian hierarchical model with nested random effects and a students t likelihood because it best fit our data and use case.
+- **Rejected or corrected:** We rejected all other suggestions; although many of these suggestions were valid approaches, we did not deem them to be appropriate for our analysis goals. Additionally, it appears to have pulled ideas from Gavin's work as a research assistant, which lowers the probability that these are valid suggestions, and rather opportunities to use concepts learned elsewhere.
 
-**Connection to the final case study:** Identify where the extension's method and result appear on the final page and how they strengthen the course-based analysis.
+**Connection to the final case study:** The extension's method and results appear on the Bayesian hierarchical model with nested random effects and a students t likelihood section as well as it's comparison to our previously selected model utilizing cross validation. This new model utilizes spatial data and has the potential for more accurate out of sample prediction, even if the population of interest has adapted slightly.
 
 ## Independent verification
 
-1.  **Check and result:** Replace with an official source, diagnostic, simulation, manual calculation, comparison with a known method, or another suitable check.
-2.  **Check and result:** Replace with a different check and what you learned.
-
-Link or cite verification sources where appropriate. A second AI response does not count as independent verification.
+1.  **Check and result:** Dr. Heaton was consulted to verify the appropriateness of our Bayesian model. Dr. Heaton was given a brief overview of our report outlining what we had done so far, and he asked clarifying questions. He verified each step and agreed that this was a logical and reasonable approach, although he had not seen Pareto Smoothed Importance Sampling used ever.
+2.  **Check and result:** With the help of an AI search, a paper verifying the validity of Pareto Smoothed Importance Sampling was located (<https://arxiv.org/abs/1507.04544>). The paper was consulted and Pareto Smoothed Importance Sampling was verified as a valid alternative method of cross validation for bayesian models.
 
 ## Remaining limitation
 
-**State one important uncertainty, failure mode, or limitation that remains.**
+The inclusion of spatial data limited our bayesian model to make predictions only on European hams with a protected geographical destination rather than the broader retail ham market. Thus, if the broader retail ham market is of interest, this approach does not assist practitioners and our previously selected model is superior.
 
 ## Other AI use, if any
 
-**Briefly disclose earlier debugging, proofreading, or other AI assistance. Write “None” if there was no other use.**
+ChatGPT was consulted to gain an overview of the dataset of interest, and importance of hams in the European economy. Gemini was consulted to improve formatting on graphs, troubleshoot package installation and loading, set up leave-one-out cross-validation for our new and old model comparison, verify Pareto Smoothed Importance Sampling methodology and data filtering implications, and configure Quarto document for faster text edits.
+
+| Prompt Summary | Answer Summary |
+|:-----------------------------------|:-----------------------------------|
+| Debugged C++ compilation and `sink()` error on `brms` model fit. | Restarted R, recommended `cmdstanr`, and checked OneDrive/antivirus interference. |
+| Reported `Rtools44` missing error in console. | Guided manual Rtools44 download, restart, toolchain check, and CmdStan install. |
+| Asked how to check R version for Rtools. | Advised running `R.version.string` or `version` and noted R 4.6.2 was shown. |
+| Reported GitHub API download failure for CmdStan. | Forced `libcurl` and timeout options with version `2.35.0` or manual archive URL. |
+| Asked whether to run the R model code now. | Confirmed readiness and provided `brm(..., backend = "cmdstanr")` with `summary()`. |
+| Requested LOOCV code comparing `bayesian_model` to `trans_2`. | Used fast `loo_predict()` for Bayesian errors alongside `trans_2` LOOCV results. |
+| Shared screenshot of `subscript out of bounds` and Pareto k warning. | Indexed column `[, 1]` instead of `"Estimate"` and noted Pareto k flags outliers. |
+| Asked whether to refit `trans_2` after filtering `NA` `COO` values. | Confirmed refitting is needed since filtering `COO` restricts data to 190 GI hams. |
+| Asked to update CV code for the filtered dataset and new model. | Provided integrated LOOCV code across OLS models and `bayesian_model` on 190 rows. |
+| Asked to include CV only for `trans_2_gi_only` and `bayesian_model`. | Supplied a two-model LOOCV comparison script across the 190 GI observations. |
+| Reported row-length mismatch error (`380` vs. `958`) in `data.frame()`. | Rebuilt `folds` via `loo_cv(ham_simple2)` so fold counts matched the 190-row subset. |
+| Asked if rendering while a package install failed in Background Jobs is okay. | Noted `yardstick` finished while `Matrix` failed, and advised checking render and caching. |
+| Shared screenshot of render failing on missing `cmdstanr`. | Recommended installing `cmdstanr` in console, verifying version, and saving the model. |
+| Reported `CmdStan path has not been set yet` error. | Suggested checking `~/.cmdstan`, calling `set_cmdstan_path()`, or reinstalling CmdStan. |
+| Reported `list.files("~/.cmdstan")` returned `character(0)`. | Instructed running `install_cmdstan(version = "2.35.0")` or installing from local file. |
+| Reported `Rtools44` error again during CmdStan install. | Recommended updating `cmdstanr` from r-universe in a fresh session for Rtools45. |
+| Shared console output showing `cmdstanr` in use and Rtools44 check error. | Advised restarting R before installing `cmdstanr` or setting `CMDSTANR_NO_VER_CHECK`. |
+| Asked whether to put setup/install code inside the Quarto script. | Advised keeping setup out of `.qmd` and loading packages or saved models instead. |
+| Asked to prettify a `maturation` vs. `price` scatter and smooth plot. | Styled points, LOESS curve, confidence band, currency labels, and minimal theme. |
+| Asked to highlight outliers on the `maturation` vs. `price` plot. | Flagged 1.5 × IQR price outliers with distinct red-ringed markers. |
+| Asked to highlight only the single highest LOESS residual. | Marked the largest absolute LOESS residual in red with a price annotation. |
+| Asked to highlight top 5 LOESS residuals in uniform red without labels. | Plotted the top 5 absolute LOESS residuals as unlabeled red points of equal size. |
+| Asked for PSIS-LOO / `loo_predict` sources and COO-filter inference impact. | Cited PSIS-LOO literature/docs and detailed the 190 GI rows vs. 578 dropped rows. |
+| Asked if text-only Quarto edits can render without re-running code. | Suggested `execute: freeze: auto`, `cache: true`, or saving/loading fitted models. |
+| Asked where to place `cache: true` in the provided YAML header. | Placed `cache: true` under `execute:` and explained cache behavior. |

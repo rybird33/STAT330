@@ -89,3 +89,11 @@ p { margin: 0; }
 a { color: var(--rind); word-break: break-all; }
 a:hover { color: var(--brine); }
 a:focus-visible { outline: 3px solid var(--rind); outline-offset: 3px; }
+
+main section img {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  margin: 1.5rem 0 !important;
+}
