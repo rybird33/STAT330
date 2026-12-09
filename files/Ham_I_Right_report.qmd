@@ -1,0 +1,375 @@
+---
+
+---
+title: "AI-Use Ham I Right?"
+subtitle: "STAT 330 Portfolio Project"
+author: "Zachary Jorgensen, Ryan Bird, Gavin Weber"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    code-fold: true
+    code-summary: "Show code"
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+  cache: true
+---
+
+**Group members:** Ryan Bird. Zach Jorgensen, Gavin Weber
+
+# Question
+
+Can we accurately predict the price of a ham product based on the size of the package, the time of maturation, whether it's organic, smoked, or domestically produced? This answer matters because it enables companies to predict performance in certain markets and thus drive strategic planning and decision making.
+
+# Variables
+
+```{r}
+#| output: false
+#Code to install the cmdstanr package, which is pretty nasty sometimes
+#install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
+#library(cmdstanr)
+#options(download.file.method = "libcurl")
+#options(timeout = 600)
+#install_cmdstan(version = "2.35.0")
+#cmdstan_version() #Should see 2.35.0
+
+library(tidyverse)
+library(car)
+library(rsample)
+library(yardstick)
+library(recipes)
+library(cmdstanr)
+library(scales)
+library(brms)
+
+ham <- read.csv("european-ham.csv")
+ham_simple <- ham |> 
+  select(price, packsize, maturation, smoked, organic, domestic) |> 
+  mutate(
+    domestic = as.factor(domestic),
+    organic = as.factor(organic),
+    smoked = as.factor(smoked)
+  )
+
+```
+
+Our "ham" dataset has 768 observations of 23 variables. Each observation represents the characteristics of one ham from a European Seller located using online shopping data. Our response variable is price (the price per 100g in €) and our candidate predictors are packsize (Size of the ham package, g), maturation (# of months the ham has matured), organic (Indicator, 1 = labeled organic, 0 = Otherwise ), domestic (Indicator, 1 = domestic, 0 = foreign), and smoked (Indicator, 1 = smoked, 0 = Otherwise).
+
+Data was collected from the CMU S&DS Data Repository. The website states that this dataset is meant to be open source and available for instructors and students; no permission, representation, measurement, or ethical concerns are found.
+
+# Baseline Result
+
+## Baseline model
+
+```{r}
+ham_model <- lm(price ~ packsize + maturation + I(organic) + I(smoked) + I(domestic), data = ham_simple)
+summary(ham_model)
+confint(ham_model)
+```
+
+Holding maturation time and status of organic, smoked and domestic constant, for every additional 100 grams of ham contained in the package, we would expect to see a decrease of 1.14 € on average (95% CI, -1.47 to -0.81). Our R\^2 is not exceptionally high (\~44.1%); adding additional meaningful predictors could increase our ability to accurately predict ham prices.
+
+```{r}
+# Fit LOESS on complete cases and flag the top 5 largest absolute residuals
+ham_res <- ham_simple |>
+  filter(!is.na(maturation), !is.na(price)) |>
+  mutate(
+    loess_fit = fitted(loess(price ~ maturation)),
+    abs_resid = abs(price - loess_fit),
+    is_top5_resid = min_rank(desc(abs_resid)) <= 5
+  )
+
+top5_resid_pts <- filter(ham_res, is_top5_resid)
+
+ggplot(ham_res, aes(x = maturation, y = price)) +
+  geom_point(
+    data = filter(ham_res, !is_top5_resid),
+    alpha = 0.4,
+    size = 2,
+    color = "#2C3E50"
+  ) +
+  geom_smooth(
+    method = "loess",
+    formula = y ~ x,
+    se = TRUE,
+    color = "#E6550D",
+    fill = "#FDAE6B",
+    alpha = 0.25,
+    linewidth = 1.1
+  ) +
+  # Highlight the top 5 LOESS residuals in red with uniform size
+  geom_point(
+    data = top5_resid_pts,
+    shape = 21,
+    size = 3.2,
+    fill = "#D90429",
+    color = "#1B1B1B",
+    stroke = 0.9
+  ) +
+  scale_y_continuous(labels = label_dollar(prefix = "€")) +
+  labs(
+    title = "Ham Price vs. Maturation Time",
+    subtitle = "Red points indicate the 5 points furthest from the general trend of the data",
+    x = "Maturation Time (Months)",
+    y = "Price per 100g (€)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    plot.subtitle = element_text(color = "gray40", size = 11),
+    panel.grid.minor = element_blank()
+  )
+```
+
+## Check Assumptions
+
+### LINE
+
+```{r}
+plot(ham_model, which = 1:5)
+avPlots(ham_model)
+vif(ham_model)
+```
+
+We are seriously concerned about the normality assumption being violated, and have minor doubts about the linearity. We suspect that there are a few overly influential observations as well. There does not appear to be any instances of multi-collinearity.
+
+### Investigate Outliers
+
+```{r}
+ham_no_outliers <- ham_simple[-c(698, 613, 106), ]
+ham_model_no_outliers <- lm(price ~ packsize + maturation + I(organic) + I(smoked) + I(domestic), data = ham_no_outliers)
+summary(ham_model_no_outliers)
+
+plot(ham_model_no_outliers, which = 1:5)
+avPlots(ham_model_no_outliers)
+vif(ham_model_no_outliers)
+```
+
+We excluded the three most influential points but found that the assumptions were not met and now there are many other overly influential points. In order to remove all influential points we would be losing a lot of data, so we are going to include all of the data.
+
+### Transformations
+
+```{r}
+trans_1 <- lm(log(price) ~ packsize + maturation + I(organic) + I(smoked) + I(domestic), data = ham_simple)
+plot(trans_1, which = 1:5)
+avPlots(trans_1)
+vif(trans_1)
+```
+
+```{r}
+trans_2 <- lm(log(price) ~ log(packsize) + maturation + I(organic) + I(smoked) + I(domestic), data = ham_simple)
+plot(trans_2, which = 1:5)
+avPlots(trans_2)
+vif(trans_2)
+```
+
+```{r}
+trans_3 <- lm(log(price) ~ log(packsize) + sqrt(maturation) + I(organic) + I(smoked) + I(domestic), data = ham_simple)
+plot(trans_3, which = 1:5)
+avPlots(trans_3)
+vif(trans_3)
+```
+
+### Cross Validation to determine which model is better at out of sample prediction
+
+```{r}
+
+# 1. Pre-calculate ALL math transformations so the formulas are "clean"
+ham_simple2 <- ham_simple |>
+  mutate(
+    log_price = log(price),
+    log_packsize = log(packsize),
+    sqrt_maturation = sqrt(maturation)
+  )
+
+# 2. Define the formulas directly (do not use lm() here, just write the formulas)
+# Notice: NO log(), NO sqrt(), NO I() anywhere in these lines!
+f_trans_1 <- log_price ~ log_packsize # (Update this with your actual trans_1 variables)
+f_trans_2 <- log_price ~ log_packsize + maturation + organic + smoked + domestic
+f_trans_3 <- log_price ~ log_packsize + sqrt_maturation + organic + smoked + domestic
+f_ham_model <- log_price ~ packsize + maturation # (Update this with your actual ham_model variables)
+
+# 3. Create the Leave-One-Out Cross-Validation folds using the NEW dataset
+set.seed(11282025)
+folds <- loo_cv(ham_simple2) # IMPORTANT: changed to ham_simple2
+
+# 4. Define the scoring function
+fit_and_score <- function(split, formula_obj) {
+  train_d <- analysis(split)
+  test_d <- assessment(split)
+  
+  # Because the formula_obj is now clean, recipe() will work perfectly
+  rec <- recipe(formula_obj, data = train_d) |>
+    step_normalize(all_numeric_predictors()) |>
+    prep(training = train_d)
+  
+  # Apply the scaling parameters to both train and test splits
+  train_processed <- bake(rec, new_data = NULL)
+  test_processed  <- bake(rec, new_data = test_d)
+  
+  # Fit the model on the standardized training data
+  fit <- lm(formula_obj, data = train_processed)
+  
+  # Predict and compute RMSE on the test fold
+  test_processed |>
+    mutate(.pred = predict(fit, newdata = test_processed)) |>
+    # IMPORTANT: Changed 'truth = price' to 'truth = log_price'
+    rmse(truth = log_price, estimate = .pred) |> 
+    pull(.estimate)
+}
+
+# 5. Apply the function across all LOOCV folds for the four models
+cv_results <- folds |>
+  mutate(
+    rmse_trans1 = map_dbl(splits, fit_and_score, formula_obj = f_trans_1),
+    rmse_trans2 = map_dbl(splits, fit_and_score, formula_obj = f_trans_2),
+    rmse_trans3 = map_dbl(splits, fit_and_score, formula_obj = f_trans_3),
+    rmse_ham_model = map_dbl(splits, fit_and_score, formula_obj = f_ham_model)
+  )
+
+# 6. Reshape the data for summary and plotting
+cv_long <- cv_results |>
+  select(starts_with("rmse_")) |>
+  pivot_longer(everything(), names_to = "model", values_to = "rmse")
+
+# 7. Output the summary statistics
+cv_long |>
+  group_by(model) |>
+  summarise(
+    mean_rmse = mean(rmse),
+    sd_rmse = sd(rmse),
+    .groups = "drop"
+  )
+
+ggplot(cv_long, aes(x = model, y = rmse, fill = model)) +
+  geom_boxplot(alpha = 0.7) +
+  theme_minimal() +
+  labs(
+    title = "Leave-One-Out Cross-Validation Performance",
+    subtitle = "Distribution of prediction errors across all LOOCV folds",
+    x = "Model",
+    y = "Absolute Error (Log Price)"
+  ) +
+  theme(legend.position = "none")
+```
+
+We will use trans_2, or the model where both price and packsize have a logarithm transformation applied. We chose this because it has a slightly lower mean rmse than all other models and is more interpretable due to the lack of a square root transformation. This model best fits the LINE model assumptions out of all of the models that we examined.
+
+# Limitation/Opportunity Found
+
+There are many overly influential points, but we decided we're just going to need to include them.
+
+# Beyond-course extension planned ways to verify it
+
+We are planning on using Bayesian regression with our data. We will verify the suggestion and methods by analyzing scientific literature, and once we have a better basic understanding of what Bayesian Spatial Regression is we will specify the model and verify it with a professor.
+
+After research, we selected a Bayesian Hierarchical Model with Nested Random Effects and a Student's t likelihood as an appropriate model to build and then compare with our previous model. We verified our work with Dr. Heaton (Spoke on 12/2/2026 at 9:00am), who has previously worked with bayesian spatial models.
+
+# Bayesian Hierarchical Model with Nested Random Effects and a Student's t likelihood
+
+Spatial location data was only provided from ham providers that have a protected Geographical Destination. In order to incorporate spatial location data, 578 rows were dropped without location data for a total of 190 total rows. Thus the predictions for this model now no longer apply to the broader retail ham market, rather to European hams with a protected geographical destination.
+
+```{r}
+#| output: false
+ham_simple2 <- ham |> 
+  filter(!is.na(COO)
+  ) |> 
+  select(price, packsize, maturation, smoked, organic, domestic, COO, GI_cluster) |>
+  mutate(
+    domestic = as.factor(domestic),
+    organic = as.factor(organic),
+    smoked = as.factor(smoked),
+    coo = as.factor(COO),
+    gi_cluster = as.factor(GI_cluster)
+  ) |> 
+  mutate(
+    log_price = log(price),
+    log_packsize = log(packsize),
+    sqrt_maturation = sqrt(maturation)
+  )
+
+# The (1 | COO/GI_cluster) tells the model that GI clusters are nested inside the Country of Origin
+bayesian_model <- brm(
+  log_price ~ log_packsize + maturation + organic + smoked + domestic + (1 | COO/GI_cluster),
+  data = ham_simple2,
+  family = student(), 
+  chains = 4,
+  cores = 4,
+  seed = 11282025,
+  backend = "cmdstanr" # Add this line
+)
+trans_2_gi_only <- lm(log_price ~ log_packsize + maturation + organic + smoked + domestic, data = ham_simple2)
+```
+
+**Leave-one-out Cross Validation for our previous model and Pareto Smoothed Importance Sampling for our bayesian model (estimates the same thing for bayesian models):**
+
+\[For more information on Pareto Smoothed Importance Sampling, see this paper: <https://arxiv.org/abs/1507.04544>\]
+
+```{r}
+# 1. Update the folds to match the 190 rows of the filtered dataset
+set.seed(11282025)
+folds <- loo_cv(ham_simple2)
+
+# 2. Run the LOOCV loop ONLY for the trans_2 OLS model on the 190 folds
+cv_results_trans2 <- folds |>
+  mutate(
+    rmse_trans2 = map_dbl(splits, fit_and_score, formula_obj = f_trans_2)
+  )
+
+# 3. Get LOOCV predictions for the Bayesian model instantly using PSIS-LOO
+bayesian_loo_preds <- loo_predict(bayesian_model)
+
+# 4. Calculate the absolute error using column index 1 instead of the column name
+bayesian_errors <- abs(ham_simple2$log_price - bayesian_loo_preds[, 1])
+
+# 5. Combine both models into your long format dataset for summary and plotting
+cv_long_combined <- data.frame(
+  model = c(
+    rep("trans_2_gi_only (OLS)", nrow(ham_simple2)), 
+    rep("Hierarchical Bayesian", nrow(ham_simple2))
+  ),
+  rmse = c(cv_results_trans2$rmse_trans2, bayesian_errors)
+)
+
+# 6. Output the summary statistics
+cv_long_combined |>
+  group_by(model) |>
+  summarise(
+    mean_rmse = mean(rmse),
+    sd_rmse = sd(rmse),
+    .groups = "drop"
+  )
+
+# 7. Create the comparison boxplot
+ggplot(cv_long_combined, aes(x = model, y = rmse, fill = model)) +
+  geom_boxplot(alpha = 0.7) +
+  theme_minimal() +
+  scale_fill_manual(values = c("trans_2_gi_only (OLS)" = "#F8766D", "Hierarchical Bayesian" = "#00BFC4")) +
+  labs(
+    title = "LOOCV Performance: OLS vs. Spatial Bayesian Model",
+    subtitle = "Distribution of prediction errors across the 190 protected GI hams",
+    x = "Model",
+    y = "Absolute Error (Log Price)"
+  ) +
+  theme(legend.position = "none")
+
+summary(bayesian_model)
+```
+
+# REAL WORLD PREDICTION
+
+<https://www.carrefour.fr/p/jambon-de-bayonne-igp-9-mois-d-affinage-et-en-tranches-carrefour-extra-3560070717514>
+
+```{r}
+newdata <- data.frame(COO = "France",
+             GI_cluster = "Jambon de Bayonne",
+             domestic = 1,
+             maturation = 9,
+             log_packsize = log(100),
+             organic = 0,
+             smoked = 0
+             )
+exp(predict(bayesian_model, newdata = newdata))
+```
